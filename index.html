@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الميكروتيك الشاملة</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 15px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+        h2, h3 { margin-top: 0; color: var(--text-main); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 6px; color: var(--text-muted); font-size: 14px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #0f172a;
+            color: white;
+            font-size: 16px;
+            direction: ltr;
+            text-align: left;
+        }
+        input:focus { outline: none; border-color: var(--primary); }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn:hover { background: var(--primary-hover); }
+        .btn-danger { background: var(--danger); padding: 6px 12px; font-size: 13px; width: auto; }
+        .btn-success { background: var(--success); padding: 6px 12px; font-size: 13px; width: auto; }
+        .btn-warning { background: var(--warning); color: #000; padding: 6px 12px; font-size: 13px; width: auto; }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            white-space: nowrap;
+            position: relative;
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .notif-badge {
+            background: var(--danger);
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 11px;
+            margin-right: 5px;
+        }
+        
+        /* Tables & Lists */
+        .item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            gap: 10px;
+        }
+        .item-row:last-child { border-bottom: none; }
+        .badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .badge-up { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .badge-down { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .hidden { display: none; }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0f172a;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .error-msg {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--danger);
+            color: #fca5a5;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* إشعارات منبثقة وسجل الفصل */
+        #toast-container {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .toast {
+            padding: 14px 16px;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            animation: slideDown 0.3s ease;
+            font-size: 14px;
+        }
+        .toast-down { background: #b91c1c; border: 1px solid #f87171; }
+        .toast-up { background: #047857; border: 1px solid #34d399; }
+        @keyframes slideDown {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .log-card {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-right: 4px solid;
+            background: #0f172a;
+        }
+        .log-down { border-right-color: var(--danger); }
+        .log-up { border-right-color: var(--success); }
+        .log-time {
+            display: inline-block;
+            background: rgba(255,255,255,0.08);
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #e2e8f0;
+            margin-top: 6px;
+            direction: ltr;
+        }
+    </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="container">
+    <!-- شاشة تسجيل الدخول -->
+    <div id="login-screen" class="card">
+        <h2 style="text-align: center;">دخول إدارة الميكروتيك</h2>
+        <div class="form-group">
+            <label>عنوان IP أو الكلاود (مثال: 192.168.88.1 أو رابط الكلاود)</label>
+            <input type="text" id="host" placeholder="192.168.88.1" value="192.168.88.1">
+        </div>
+        <div class="form-group">
+            <label>اسم المستخدم (Username)</label>
+            <input type="text" id="username" placeholder="admin" value="admin">
+        </div>
+        <div class="form-group">
+            <label>كلمة المرور (Password)</label>
+            <input type="password" id="password" placeholder="••••••••">
+        </div>
+        <button class="btn" onclick="connectMikrotik()">دخول</button>
+        <div id="login-error" class="error-msg hidden"></div>
+    </div>
+
+    <!-- لوحة التحكم الرئيسية -->
+    <div id="dashboard-screen" class="hidden">
+        <div class="status-bar">
+            <div>
+                <span id="router-identity" style="font-weight: bold; color: var(--success);">متصل بالراوتر</span>
+                <div style="font-size: 11px; color: var(--text-muted);" id="monitor-status">المراقبة التلقائية نشطة (كل 15 ثانية)</div>
+            </div>
+            <div>
+                <button class="btn btn-warning" onclick="refreshAll()" style="margin-left: 5px;">تحديث</button>
+                <button class="btn btn-danger" onclick="logout()">خروج</button>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('active', this)">الأكتف</button>
+            <button class="tab-btn" onclick="switchTab('netwatch', this)">قطع الشبكة</button>
+            <button class="tab-btn" onclick="switchTab('logs', this)">
+                سجل الإشعارات <span id="unread-badge" class="notif-badge hidden">0</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('interfaces', this)">المنافذ</button>
+            <button class="tab-btn" onclick="switchTab('custom', this)">مسار مخصص</button>
+        </div>
+
+        <!-- قسم الأكتف -->
+        <div id="tab-active" class="card">
+            <h3>المتصلين حالياً (Hotspot Active)</h3>
+            <div id="active-list">جاري التحميل...</div>
+        </div>
+
+        <!-- قسم قطع الشبكة -->
+        <div id="tab-netwatch" class="card hidden">
+            <h3>حالة قطع الشبكة والأجهزة (Netwatch)</h3>
+            <div id="netwatch-list">جاري التحميل...</div>
+        </div>
+
+        <!-- قسم سجل الإشعارات -->
+        <div id="tab-logs" class="card hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0;">سجل فصل وعودة القطع</h3>
+                <button class="btn btn-danger" onclick="clearLogs()">مسح السجل</button>
+            </div>
+            <p style="color: var(--text-muted); font-size: 12px; margin-top: 0;">
+                يتم تسجيل أي قطعة تفصل أو تعود للعمل تلقائياً بالساعة والتاريخ الكامل.
+            </p>
+            <div id="logs-list">لا توجد إشعارات مسجلة بعد.</div>
+        </div>
+
+        <!-- قسم المنافذ -->
+        <div id="tab-interfaces" class="card hidden">
+            <h3>منافذ الراوتر (Interfaces)</h3>
+            <div id="interfaces-list">جاري التحميل...</div>
+        </div>
+
+        <!-- قسم فتح أي مسار آخر -->
+        <div id="tab-custom" class="card hidden">
+            <h3>استعلام أي مسار في الميكروتيك</h3>
+            <p style="color: var(--text-muted); font-size: 13px;">أدخل مسار القائمة مثل: <code>ip/hotspot/user</code> أو <code>ip/dhcp-server/lease</code> أو <code>system/resource</code></p>
+            <div style="display: flex; gap: 8px; margin-bottom: 15px;">
+                <input type="text" id="custom-path" placeholder="ip/hotspot/user" style="flex: 1;">
+                <button class="btn" onclick="fetchCustomPath()" style="width: auto; padding: 0 20px;">جلب</button>
+            </div>
+            <pre id="custom-result" style="background: #0f172a; padding: 12px; border-radius: 8px; overflow-x: auto; direction: ltr; text-align: left; font-size: 12px; color: #38bdf8;">النتائج ستظهر هنا...</pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    let config = { host: '', auth: '' };
+    let monitorInterval = null;
+    let lastDeviceStates = {}; // لحفظ آخر حالة لكل قطعة ومقارنتها
+    let unreadCount = 0;
+
+    // استرجاع البيانات المحفوظة تلقائياً إن وجدت
+    window.onload = () => {
+        const saved = localStorage.getItem('mt_creds');
+        if (saved) {
+            const data = JSON.parse(saved);
+            document.getElementById('host').value = data.host || '192.168.88.1';
+            document.getElementById('username').value = data.username || 'admin';
+        }
+        renderLogs();
+    };
+
+    function getBaseUrl(host) {
+        host = host.trim().replace(/\/$/, '');
+        if (!host.startsWith('http://') && !host.startsWith('https://')) {
+            host = 'http://' + host;
+        }
+        return host + '/rest';
+    }
+
+    async function apiCall(endpoint, method = 'GET', body = null) {
+        const url = `${getBaseUrl(config.host)}/${endpoint}`;
+        const options = {
+            method: method,
+            headers: {
+                'Authorization': 'Basic ' + config.auth,
+                'Content-Type': 'application/json'
+            }
+        };
+        if (body) options.body = JSON.stringify(body);
+        
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error(`خطأ HTTP: ${response.status}`);
+        return await response.json();
+    }
+
+    async function connectMikrotik() {
+        const host = document.getElementById('host').value;
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const errorBox = document.getElementById('login-error');
+
+        if (!host || !username) {
+            errorBox.innerText = 'يرجى إدخال عنوان IP واسم المستخدم.';
+            errorBox.classList.remove('hidden');
+            return;
+        }
+
+        config.host = host;
+        config.auth = btoa(username + ':' + password);
+        errorBox.classList.add('hidden');
+
+        try {
+            const identity = await apiCall('system/identity');
+            localStorage.setItem('mt_creds', JSON.stringify({ host, username }));
+            
+            document.getElementById('router-identity').innerText = `متصل: ${identity.name || host}`;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('hidden');
+            
+            lastDeviceStates = {}; // تصفير الحالة الأولية عند الدخول الجديد
+            refreshAll();
+
+            // بدء المراقبة التلقائية كل 15 ثانية
+            if (monitorInterval) clearInterval(monitorInterval);
+            monitorInterval = setInterval(() => {
+                loadNetwatch(true); // فحص صامت في الخلفية
+            }, 15000);
+
+        } catch (err) {
+            errorBox.innerHTML = `<b>فشل الاتصال بالميكروتيك!</b><br>
+            تأكد من التالي:<br>
+            1. تفعيل خدمة <b>www</b> في الميكروتيك (IP > Services).<br>
+            2. أن إصدار الراوتر هو <b>RouterOS v7.1</b> أو أحدث لدعم REST API.<br>
+            3. إذا كنت تفتح الصفحة محلياً (file://) تأكد من عدم حظر المتصفح للاتصال المحلي.<br>
+            <small style="color:#94a3b8">تفاصيل الخطأ: ${err.message}</small>`;
+            errorBox.classList.remove('hidden');
+        }
+    }
+
+    function logout() {
+        if (monitorInterval) clearInterval(monitorInterval);
+        document.getElementById('dashboard-screen').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function switchTab(tabName, btn) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        ['active', 'netwatch', 'logs', 'interfaces', 'custom'].forEach(t => {
+            document.getElementById('tab-' + t).classList.add('hidden');
+        });
+        document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+        if (tabName === 'logs') {
+            unreadCount = 0;
+            updateUnreadBadge();
+            renderLogs();
+        }
+    }
+
+    async function refreshAll() {
+        loadActive();
+        loadNetwatch(false);
+        loadInterfaces();
+    }
+
+    // تنسيق الوقت والتاريخ الكامل (الساعة:الدقيقة:الثانية - اليوم/الشهر/السنة)
+    function getFullDateTime() {
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'م' : 'ص';
+        hours = hours % 12;
+        hours = hours ? hours : 12;
+        const strTime = `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
+
+        const day = String(now.getDate()).padStart(2, '0');
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const year = now.getFullYear();
+
+        return `الساعة ${strTime} | التاريخ ${day}/${month}/${year}`;
+    }
+
+    // نغمة تنبيه خفيفة عند تغير حالة قطعة
+    function playAlertSound(isDown) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.value = isDown ? 440 : 780; // نغمة منخفضة للفصل ومرتفعة للعودة
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.25);
+        } catch (e) {}
+    }
+
+    // إظهار إشعار منبثق أعلى الشاشة
+    function showToast(title, timeStr, isDown) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `toast ${isDown ? 'toast-down' : 'toast-up'}`;
+        toast.innerHTML = `${title}<br><small style="font-weight:normal; opacity:0.9;">${timeStr}</small>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 400);
+        }, 5000);
+    }
+
+    // حفظ الإشعار في السجل
+    function addLogEntry(name, ip, status) {
+        const logs = JSON.parse(localStorage.getItem('mt_netwatch_logs') || '[]');
+        const timeStr = getFullDateTime();
+        const isDown = status === 'down';
+
+        logs.unshift({
+            name: name,
+            ip: ip,
+            status: status,
+            time: timeStr
+        });
+
+        // الاحتفاظ بآخر 200 إشعار
+        if (logs.length > 200) logs.pop();
+        localStorage.setItem('mt_netwatch_logs', JSON.stringify(logs));
+
+        // تحديث العداد والإشعار الفوري
+        unreadCount++;
+        updateUnreadBadge();
+        playAlertSound(isDown);
+        showToast(
+            isDown ? `⚠️ فصلت قطعة: ${name} (${ip})` : `✅ عادت للعمل: ${name} (${ip})`,
+            timeStr,
+            isDown
+        );
+
+        // إذا كان تبويب السجل مفتوحاً يتم تحديثه فوراً
+        if (!document.getElementById('tab-logs').classList.contains('hidden')) {
+            renderLogs();
+        }
+    }
+
+    function updateUnreadBadge() {
+        const badge = document.getElementById('unread-badge');
+        if (unreadCount > 0) {
+            badge.innerText = unreadCount;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    function renderLogs() {
+        const container = document.getElementById('logs-list');
+        const logs = JSON.parse(localStorage.getItem('mt_netwatch_logs') || '[]');
+        if (!logs.length) {
+            container.innerHTML = '<p style="color:var(--text-muted)">لا توجد إشعارات مسجلة بعد.</p>';
+            return;
+        }
+        container.innerHTML = logs.map(log => {
+            const isDown = log.status === 'down';
+            return `
+            <div class="log-card ${isDown ? 'log-down' : 'log-up'}">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong>${isDown ? '🔴 فصلت قطعة:' : '🟢 عادت قطعة:'} ${log.name}</strong>
+                    <span class="badge ${isDown ? 'badge-down' : 'badge-up'}">${isDown ? 'فصلت' : 'عادت'}</span>
+                </div>
+                <div style="font-size:13px; color:var(--text-muted); margin-top:4px;">IP: ${log.ip}</div>
+                <div class="log-time">${log.time}</div>
+            </div>
+            `;
+        }).join('');
+    }
+
+    function clearLogs() {
+        if (!confirm('هل تريد مسح جميع إشعارات الفصل والعودة؟')) return;
+        localStorage.removeItem('mt_netwatch_logs');
+        unreadCount = 0;
+        updateUnreadBadge();
+        renderLogs();
+    }
+
+    // 1. جلب المتصلين (Active)
+    async function loadActive() {
+        const container = document.getElementById('active-list');
+        try {
+            const users = await apiCall('ip/hotspot/active');
+            if (!users.length) {
+                container.innerHTML = '<p style="color:var(--text-muted)">لا يوجد متصلين حالياً.</p>';
+                return;
+            }
+            container.innerHTML = users.map(u => `
+                <div class="item-row">
+                    <div>
+                        <strong style="color:var(--primary)">${u.user || 'غير معروف'}</strong><br>
+                        <small style="color:var(--text-muted)">IP: ${u.address} | MAC: ${u['mac-address']}</small><br>
+                        <small style="color:var(--success)">الوقت: ${u.uptime}</small>
+                    </div>
+                    <button class="btn btn-danger" onclick="kickUser('${u['.id']}')">طرد</button>
+                </div>
+            `).join('');
+        } catch (e) {
+            container.innerHTML = `<p style="color:var(--danger)">تعذر جلب الأكتف: ${e.message}</p>`;
+        }
+    }
+
+    async function kickUser(id) {
+        if (!confirm('هل تريد فصل هذا المتصل؟')) return;
+        try {
+            await apiCall(`ip/hotspot/active/${id}`, 'DELETE');
+            loadActive();
+        } catch (e) {
+            alert('فشل الطرد: ' + e.message);
+        }
+    }
+
+    // 2. جلب قطع الشبكة (Netwatch) ومراقبة التغيرات
+    async function loadNetwatch(isBackground = false) {
+        const container = document.getElementById('netwatch-list');
+        try {
+            const items = await apiCall('tool/netwatch');
+            
+            // فحص تغير الحالة لكل قطعة
+            items.forEach(item => {
+                const key = item.host;
+                const currentStatus = item.status; // 'up' أو 'down'
+                const deviceName = item.comment || item.host;
+
+                if (lastDeviceStates[key] !== undefined && lastDeviceStates[key] !== currentStatus) {
+                    // تغيرت حالة القطعة! سجل الإشعار فوراً
+                    addLogEntry(deviceName, item.host, currentStatus);
+                }
+                lastDeviceStates[key] = currentStatus;
+            });
+
+            if (!items.length) {
+                if (!isBackground) container.innerHTML = '<p style="color:var(--text-muted)">لا توجد أجهزة مضافة في Netwatch.</p>';
+                return;
+            }
+
+            container.innerHTML = items.map(item => {
+                const isUp = item.status === 'up';
+                return `
+                <div class="item-row">
+                    <div>
+                        <strong>${item.comment || item.host}</strong><br>
+                        <small style="color:var(--text-muted)">IP: ${item.host}</small>
+                    </div>
+                    <span class="badge ${isUp ? 'badge-up' : 'badge-down'}">
+                        ${isUp ? 'شغال (UP)' : 'طافي (DOWN)'}
+                    </span>
+                </div>
+            `}).join('');
+        } catch (e) {
+            if (!isBackground) container.innerHTML = `<p style="color:var(--danger)">تعذر جلب Netwatch: ${e.message}</p>`;
+        }
+    }
+
+    // 3. جلب المنافذ (Interfaces) والتحكم بها
+    async function loadInterfaces() {
+        const container = document.getElementById('interfaces-list');
+        try {
+            const ifaces = await apiCall('interface');
+            container.innerHTML = ifaces.map(iface => {
+                const isDisabled = iface.disabled === 'true';
+                const isRunning = iface.running === 'true';
+                return `
+                <div class="item-row">
+                    <div>
+                        <strong>${iface.name}</strong> <small style="color:var(--text-muted)">(${iface.type})</small><br>
+                        <span class="badge ${isDisabled ? 'badge-down' : (isRunning ? 'badge-up' : 'badge-down')}">
+                            ${isDisabled ? 'معطل' : (isRunning ? 'متصل (Running)' : 'غير متصل')}
+                        </span>
+                    </div>
+                    <button class="btn ${isDisabled ? 'btn-success' : 'btn-danger'}" 
+                            onclick="toggleInterface('${iface['.id']}', ${isDisabled})">
+                        ${isDisabled ? 'تفعيل' : 'تعطيل'}
+                    </button>
+                </div>
+            `}).join('');
+        } catch (e) {
+            container.innerHTML = `<p style="color:var(--danger)">تعذر جلب المنافذ: ${e.message}</p>`;
+        }
+    }
+
+    async function toggleInterface(id, currentlyDisabled) {
+        try {
+            await apiCall(`interface/${id}`, 'PATCH', {
+                disabled: currentlyDisabled ? 'false' : 'true'
+            });
+            loadInterfaces();
+        } catch (e) {
+            alert('فشل تعديل المنفذ: ' + e.message);
+        }
+    }
+
+    // 4. جلب أي مسار مخصص في الميكروتيك
+    async function fetchCustomPath() {
+        const path = document.getElementById('custom-path').value.trim().replace(/^\//, '');
+        const resBox = document.getElementById('custom-result');
+        if (!path) return;
+        resBox.innerText = 'جاري الجلب...';
+        try {
+            const data = await apiCall(path);
+            resBox.innerText = JSON.stringify(data, null, 2);
+        } catch (e) {
+            resBox.innerText = 'خطأ: ' + e.message;
+        }
+    }
+</script>
+
+</body>
+</html>
