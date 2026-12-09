@@ -1,7 +1,7 @@
 const {put,list,get}=require('@vercel/blob');
 const crypto=require('crypto');
 const COOKIE='mokh_session', TOKEN=process.env.BLOB_READ_WRITE_TOKEN;
-const ADMIN_HASH='pbkdf2$310000$bKGzrVchpq+eUTj4llKWyw==$2OC+Ab9TE1Kn+mshzvtr02QAWZsYvyvC1IxA36VpKA=';
+const ADMIN_HASH='pbkdf2$310000$ODL1oP86liIkdO53ND/5qQ==$Hvudqplb4O2s7IvmnoJ+LS2cG20iI/xQiIcsrMquF7k=';
 const key=()=>{if(!TOKEN)throw Error('BLOB_READ_WRITE_TOKEN غير مضبوط');return crypto.createHash('sha256').update(TOKEN).digest()};
 const hash=p=>{const s=crypto.randomBytes(16).toString('base64');return 'pbkdf2$310000$'+s+'$'+crypto.pbkdf2Sync(String(p),Buffer.from(s,'base64'),310000,32,'sha256').toString('base64')};
 const verify=(p,h)=>{try{const [,r,s,v]=h.split('$');return crypto.timingSafeEqual(crypto.pbkdf2Sync(String(p),Buffer.from(s,'base64'),+r,32,'sha256'),Buffer.from(v,'base64'))}catch{return false}};
