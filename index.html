@@ -195,25 +195,18 @@
 <div id="toast-container"></div>
 
 <div class="container">
-    <!-- شاشة تسجيل الدخول -->
+    <!-- دخول العميل -->
     <div id="login-screen" class="card">
-        <h2 style="text-align: center;">دخول إدارة الميكروتيك</h2>
-        <div class="form-group">
-            <label>عنوان IP أو الكلاود (مثال: 192.168.88.1 أو رابط الكلاود)</label>
-            <input type="text" id="host" placeholder="192.168.88.1" value="192.168.88.1">
-        </div>
-        <div class="form-group">
-            <label>اسم المستخدم (Username)</label>
-            <input type="text" id="username" placeholder="admin" value="admin">
-        </div>
-        <div class="form-group">
-            <label>كلمة المرور (Password)</label>
-            <input type="password" id="password" placeholder="••••••••">
-        </div>
-        <button class="btn" onclick="connectMikrotik()">دخول</button>
-        <div id="login-error" class="error-msg hidden"></div>
+      <h2 style="text-align:center;">دخول العميل</h2>
+      <div class="form-group"><label>اسم المستخدم</label><input id="client-username" autocomplete="username" placeholder="اسم المستخدم"></div>
+      <div class="form-group"><label>كلمة المرور</label><input id="client-password" type="password" autocomplete="current-password" placeholder="كلمة المرور"></div>
+      <button class="btn" onclick="clientLogin()">دخول</button><div id="login-error" class="error-msg hidden"></div>
     </div>
-
+    <div id="network-screen" class="card hidden">
+      <h2 style="text-align:center;">اختر الشبكة</h2><div id="client-networks"></div>
+      <button class="btn btn-danger" style="margin-top:15px;width:auto" onclick="clientLogout()">خروج</button>
+      <div id="network-error" class="error-msg hidden"></div>
+    </div>
     <!-- لوحة التحكم الرئيسية -->
     <div id="dashboard-screen" class="hidden">
         <div class="status-bar">
@@ -281,22 +274,32 @@
 </div>
 
 <script>
-    let config = { host: '', auth: '' };
+    let config = { host: '', auth: '' };\n    let customerNetworks = [];\n    let customerPermissions = [];
     let monitorInterval = null;
     let lastDeviceStates = {}; // لحفظ آخر حالة لكل قطعة ومقارنتها
     let unreadCount = 0;
 
     // استرجاع البيانات المحفوظة تلقائياً إن وجدت
-    window.onload = () => {
-        const saved = localStorage.getItem('mt_creds');
-        if (saved) {
-            const data = JSON.parse(saved);
-            document.getElementById('host').value = data.host || '192.168.88.1';
-            document.getElementById('username').value = data.username || 'admin';
-        }
-        renderLogs();
-    };
+    window.onload = () => { renderLogs(); };
 
+    async function clientLogin(){
+      const username=document.getElementById('client-username').value.trim(),password=document.getElementById('client-password').value,box=document.getElementById('login-error');
+      box.classList.add('hidden');if(!username||!password){box.textContent='أدخل اسم المستخدم وكلمة المرور';box.classList.remove('hidden');return;}
+      try{let r=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clientLogin',username,password})});let d=await r.json();if(!r.ok)throw Error(d.error||'دخول مرفوض');
+      r=await fetch('/api/admin',{credentials:'same-origin'});d=await r.json();if(!r.ok)throw Error(d.error||'تعذر تحميل الشبكات');
+      customerNetworks=d.networks||[];customerPermissions=d.client?.permissions||[];
+      document.getElementById('login-screen').classList.add('hidden');document.getElementById('network-screen').classList.remove('hidden');renderCustomerNetworks();
+      }catch(e){box.textContent=e.message;box.classList.remove('hidden');}
+    }
+    function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+    function renderCustomerNetworks(){const box=document.getElementById('client-networks');if(!customerNetworks.length){box.innerHTML='<p>لا توجد شبكات مخصصة لهذا الحساب.</p>';return;}
+      box.innerHTML=customerNetworks.map(n=>'<button class="btn" style="margin:8px 0;text-align:right;padding:16px" onclick="openCustomerNetwork(\''+n.id+'\')">🌐 '+escapeHtml(n.name)+'</button>').join('');}
+    async function openCustomerNetwork(id){const n=customerNetworks.find(x=>x.id===id);if(!n)return;config.host=n.host;config.auth=btoa(unescape(encodeURIComponent(n.routerUsername+':'+n.routerPassword)));
+      const box=document.getElementById('network-error');box.classList.add('hidden');try{const identity=await apiCall('system/identity');document.getElementById('router-identity').innerText='متصل: '+(identity.name||n.name);
+      document.getElementById('network-screen').classList.add('hidden');document.getElementById('dashboard-screen').classList.remove('hidden');applyCustomerPermissions();lastDeviceStates={};refreshAll();if(monitorInterval)clearInterval(monitorInterval);monitorInterval=setInterval(()=>loadNetwatch(true),15000);
+      }catch(e){box.textContent='تعذر الاتصال بالشبكة '+n.name+': '+e.message;box.classList.remove('hidden');}}
+    function applyCustomerPermissions(){const a=new Set(customerPermissions);document.querySelectorAll('.tab-btn').forEach(b=>{const t=b.textContent;if(t.includes('الأكتف'))b.classList.toggle('hidden',!a.has('active'));if(t.includes('قطع الشبكة'))b.classList.toggle('hidden',!a.has('neighbors'));if(t.includes('سجل الإشعارات'))b.classList.toggle('hidden',!a.has('logs'));if(t.includes('المنافذ'))b.classList.toggle('hidden',!a.has('interfaces'));if(t.includes('مسار مخصص'))b.classList.toggle('hidden',!a.has('custom'));});document.querySelectorAll('#tab-active .btn-danger').forEach(b=>b.classList.toggle('hidden',!a.has('kick')));document.querySelectorAll('#tab-interfaces .btn').forEach(b=>b.classList.toggle('hidden',!a.has('toggleInterface')));}
+    function clientLogout(){if(monitorInterval)clearInterval(monitorInterval);fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})}).finally(()=>location.reload());}
     function getBaseUrl(host) {
         host = host.trim().replace(/\/$/, '');
         if (!host.startsWith('http://') && !host.startsWith('https://')) {
@@ -368,7 +371,7 @@
     function logout() {
         if (monitorInterval) clearInterval(monitorInterval);
         document.getElementById('dashboard-screen').classList.add('hidden');
-        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('network-screen').classList.remove('hidden');
     }
 
     function switchTab(tabName, btn) {
