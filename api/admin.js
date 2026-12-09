@@ -1,0 +1,29 @@
+const {put,list,get}=require('@vercel/blob');
+const crypto=require('crypto');
+const COOKIE='mokh_session', TOKEN=process.env.BLOB_READ_WRITE_TOKEN;
+const ADMIN_HASH='pbkdf2$310000$bKGzrVchpq+eUTj4llKWyw==$2OC+Ab9TE1Kn+mshzvtr02QAWZsYvyvC1IxA36VpKA=';
+const key=()=>{if(!TOKEN)throw Error('BLOB_READ_WRITE_TOKEN غير مضبوط');return crypto.createHash('sha256').update(TOKEN).digest()};
+const hash=p=>{const s=crypto.randomBytes(16).toString('base64');return 'pbkdf2$310000$'+s+'$'+crypto.pbkdf2Sync(String(p),Buffer.from(s,'base64'),310000,32,'sha256').toString('base64')};
+const verify=(p,h)=>{try{const [,r,s,v]=h.split('$');return crypto.timingSafeEqual(crypto.pbkdf2Sync(String(p),Buffer.from(s,'base64'),+r,32,'sha256'),Buffer.from(v,'base64'))}catch{return false}};
+const enc=v=>{if(!v)return '';const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key(),iv),d=Buffer.concat([c.update(String(v)),c.final()]);return [iv.toString('base64'),c.getAuthTag().toString('base64'),d.toString('base64')].join('.')};
+const dec=v=>{if(!v)return '';try{const [i,t,d]=v.split('.'),c=crypto.createDecipheriv('aes-256-gcm',key(),Buffer.from(i,'base64'));c.setAuthTag(Buffer.from(t,'base64'));return Buffer.concat([c.update(Buffer.from(d,'base64')),c.final()]).toString()}catch{return ''}};
+const sign=p=>{const x=Buffer.from(JSON.stringify(p)).toString('base64url');return x+'.'+crypto.createHmac('sha256',key()).update(x).digest('base64url')};
+function session(req){const c=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));if(!c)return null;const [x,s]=decodeURIComponent(c.slice(COOKIE.length+1)).split('.');if(!x||!s)return null;const v=crypto.createHmac('sha256',key()).update(x).digest('base64url');if(v!==s)return null;try{const p=JSON.parse(Buffer.from(x,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
+const cookie=(res,v)=>res.setHeader('Set-Cookie',COOKIE+'='+encodeURIComponent(v)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800');
+async function read(){const a=await list({prefix:'mokh/config.json',limit:1,token:TOKEN});if(!a.blobs.length)return {admin:{username:'salem1300',passwordHash:ADMIN_HASH},networks:[],clients:[]};const b=await get(a.blobs[0].url,{access:'private',token:TOKEN}),cs=[];for await(const c of b.stream)cs.push(c);return JSON.parse(Buffer.concat(cs).toString())}
+async function save(c){await put('mokh/config.json',JSON.stringify(c),{access:'private',addRandomSuffix:false,allowOverwrite:true,contentType:'application/json',token:TOKEN})}
+module.exports=async(req,res)=>{try{if(!TOKEN)return res.status(500).json({error:'اربط Vercel Blob بالمشروع'});let c=await read(),s=session(req),b=req.body||{};
+if(req.method==='POST'){if(b.action==='logout'){res.setHeader('Set-Cookie',COOKIE+'=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return res.json({ok:true})}
+if(b.action==='adminLogin'&&b.username===c.admin.username&&verify(b.password,c.admin.passwordHash)){cookie(res,sign({role:'admin',exp:Date.now()+28800000}));return res.json({ok:true})}
+if(b.action==='clientLogin'){const u=c.clients.find(x=>x.username===b.username&&verify(b.password,x.passwordHash));if(!u)return res.status(401).json({error:'بيانات الدخول غير صحيحة'});cookie(res,sign({role:'client',id:u.id,exp:Date.now()+28800000}));return res.json({ok:true})}return res.status(401).json({error:'دخول مرفوض'})}
+if(!s)return res.status(401).json({error:'سجل الدخول أولاً'});
+if(req.method==='GET'){if(s.role==='admin')return res.json({networks:c.networks.map(n=>({...n,routerPassword:dec(n.routerPassword)})),clients:c.clients.map(x=>({id:x.id,name:x.name,username:x.username,networkIds:x.networkIds,permissions:x.permissions})),admin:{username:c.admin.username}});const u=c.clients.find(x=>x.id===s.id);if(!u)return res.status(401).json({error:'الحساب غير موجود'});return res.json({client:{id:u.id,name:u.name,username:u.username,networkIds:u.networkIds,permissions:u.permissions},networks:c.networks.filter(n=>u.networkIds.includes(n.id)).map(n=>({...n,routerPassword:dec(n.routerPassword)}))})}
+if(req.method!=='PUT'||s.role!=='admin')return res.status(403).json({error:'غير مصرح'});
+if(b.action==='saveNetwork'){const n=b.network,old=c.networks.find(x=>x.id===n.id);if(!n.name||!n.host||!n.routerUsername)return res.status(400).json({error:'أكمل بيانات الشبكة'});c.networks=c.networks.filter(x=>x.id!==n.id);c.networks.push({id:n.id,name:n.name,host:n.host,routerUsername:n.routerUsername,routerPassword:n.routerPassword?enc(n.routerPassword):old?.routerPassword||''})}
+else if(b.action==='deleteNetwork'){c.networks=c.networks.filter(x=>x.id!==b.id);c.clients.forEach(x=>x.networkIds=x.networkIds.filter(y=>y!==b.id))}
+else if(b.action==='saveClient'){const u=b.client,old=c.clients.find(x=>x.id===u.id);if(!u.name||!u.username)return res.status(400).json({error:'أكمل بيانات العميل'});const passwordHash=u.password?hash(u.password):old?.passwordHash;if(!passwordHash)return res.status(400).json({error:'أدخل كلمة المرور'});c.clients=c.clients.filter(x=>x.id!==u.id);c.clients.push({id:u.id,name:u.name,username:u.username,passwordHash,networkIds:u.networkIds||[],permissions:(u.permissions||[]).filter(x=>['active','kick','neighbors','interfaces','toggleInterface','logs','custom'].includes(x))})}
+else if(b.action==='deleteClient')c.clients=c.clients.filter(x=>x.id!==b.id);
+else if(b.action==='adminCredentials'){if(!b.username||!b.password||b.password.length<10)return res.status(400).json({error:'كلمة المرور 10 أحرف على الأقل'});c.admin={username:b.username,passwordHash:hash(b.password)}}
+else return res.status(400).json({error:'طلب غير معروف'});
+await save(c);return res.json({ok:true})
+}catch(e){console.error(e);return res.status(500).json({error:e.message||'خطأ داخلي'})}};
