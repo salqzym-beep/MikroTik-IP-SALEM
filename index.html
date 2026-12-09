@@ -274,7 +274,7 @@
 </div>
 
 <script>
-    let config = { host: '', auth: '' };
+    let config = { host: '', auth: '', networkId: '' };
     let customerNetworks = [];
     let customerPermissions = [];
     let monitorInterval = null;
@@ -296,7 +296,7 @@
     function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
     function renderCustomerNetworks(){const box=document.getElementById('client-networks');if(!customerNetworks.length){box.innerHTML='<p>لا توجد شبكات مخصصة لهذا الحساب.</p>';return;}
       box.innerHTML=customerNetworks.map(n=>'<button class="btn" style="margin:8px 0;text-align:right;padding:16px" onclick="openCustomerNetwork(\''+n.id+'\')">🌐 '+escapeHtml(n.name)+'</button>').join('');}
-    async function openCustomerNetwork(id){const n=customerNetworks.find(x=>x.id===id);if(!n)return;config.host=n.host;config.auth=btoa(unescape(encodeURIComponent(n.routerUsername+':'+n.routerPassword)));
+    async function openCustomerNetwork(id){const n=customerNetworks.find(x=>x.id===id);if(!n)return;config.host=n.host;config.networkId=n.id;
       const box=document.getElementById('network-error');box.classList.add('hidden');try{const identity=await apiCall('system/identity');document.getElementById('router-identity').innerText='متصل: '+(identity.name||n.name);
       document.getElementById('network-screen').classList.add('hidden');document.getElementById('dashboard-screen').classList.remove('hidden');applyCustomerPermissions();lastDeviceStates={};refreshAll();if(monitorInterval)clearInterval(monitorInterval);monitorInterval=setInterval(()=>loadNetwatch(true),15000);
       }catch(e){box.textContent='تعذر الاتصال بالشبكة '+n.name+': '+e.message;box.classList.remove('hidden');}}
@@ -311,19 +311,15 @@
     }
 
     async function apiCall(endpoint, method = 'GET', body = null) {
-        const url = `${getBaseUrl(config.host)}/${endpoint}`;
-        const options = {
-            method: method,
-            headers: {
-                'Authorization': 'Basic ' + config.auth,
-                'Content-Type': 'application/json'
-            }
-        };
-        if (body) options.body = JSON.stringify(body);
-        
-        const response = await fetch(url, options);
-        if (!response.ok) throw new Error(`خطأ HTTP: ${response.status}`);
-        return await response.json();
+        const response = await fetch('/api/router', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ networkId: config.networkId, endpoint, method, body })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `خطأ HTTP: ${response.status}`);
+        return data;
     }
 
     async function connectMikrotik() {
